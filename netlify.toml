@@ -4,7 +4,7 @@
   publish = "dist"
 
 [build.environment]
-  VITE_API_URL = "https://talent-h3l5.onrender.com"
+  VITE_API_URL = "https://talentmatch-d1n2.onrender.com"
 
 [[redirects]]
   from = "/*"
