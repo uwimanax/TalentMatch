@@ -184,6 +184,8 @@ npm run dev
 ```
 
 Open http://localhost:5173. `VITE_API_URL` defaults to `http://localhost:8000`.
+Netlify uses `frontend` as its base directory and builds only this frontend; deploy the API
+separately using the dependencies in `backend/requirements.txt`.
 
 ### 4.3 Demo accounts
 
