@@ -5,7 +5,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .database import Base, SessionLocal, engine, ensure_user_email_verification_columns
+from .database import (
+    Base,
+    SessionLocal,
+    engine,
+    ensure_job_qualifications_column,
+    ensure_user_email_verification_columns,
+)
 from .routers import auth, chat, courses, employer, jobs, seeker
 from .services.course_advisor import ensure_course_index
 from .services.embeddings import embedder
@@ -19,6 +25,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     ensure_user_email_verification_columns()
+    ensure_job_qualifications_column()
     db = SessionLocal()
     try:
         ensure_course_index(db)

@@ -139,6 +139,7 @@ class EmployerProfileUpdate(BaseModel):
 class JobCreate(BaseModel):
     title: str = Field(min_length=3, max_length=160)
     description: str = Field(min_length=30, max_length=20000)
+    qualifications: str = Field(default="", max_length=5000)
     required_skills: list[str] = []
     location: str | None = Field(default=None, max_length=160)
     job_type: str = Field(default="full_time", max_length=40)
@@ -253,6 +254,10 @@ class CandidateOut(BaseModel):
     eligible: bool = False
     application_id: int | None = None
     cv_filename: str | None = None
+
+
+class CandidateEmailSend(BaseModel):
+    candidate_ids: list[int]
 
 
 # ---------- Courses / RAG ----------

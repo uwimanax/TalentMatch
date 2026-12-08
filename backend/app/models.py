@@ -137,6 +137,7 @@ class Job(Base):
     )
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
+    qualifications: Mapped[str] = mapped_column(String(5000), default="")
     required_skills: Mapped[list[str]] = mapped_column(JSON, default=list)
     location: Mapped[str | None] = mapped_column(String(160))
     job_type: Mapped[str] = mapped_column(String(40), default="full_time")

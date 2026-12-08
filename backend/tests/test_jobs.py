@@ -33,6 +33,15 @@ def test_job_creation_extracts_skills(client, register_user, auth_headers):
     assert job["employer"]["company_name"] == "Skill Co"
 
 
+def test_employer_profile_route_is_available(client, register_user, auth_headers):
+    employer = register_user(role="employer", company_name="Profile Co")
+
+    response = client.get("/employer/profile", headers=auth_headers(employer))
+
+    assert response.status_code == 200, response.text
+    assert response.json()["company_name"] == "Profile Co"
+
+
 def test_public_job_listing_hides_closed_and_expired(client, register_user, db):
     employer = register_user(role="employer", company_name="Public Co")
     profile = db.scalar(

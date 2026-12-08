@@ -35,9 +35,11 @@ export default function Navbar() {
           <Link to="/jobs" className="btn-ghost">
             Jobs
           </Link>
-          <Link to="/courses" className="btn-ghost">
-            Courses
-          </Link>
+          {user?.role !== "employer" ? (
+            <Link to="/courses" className="btn-ghost">
+              Courses
+            </Link>
+          ) : null}
           {user ? (
             <>
               <div className="mx-2 hidden items-center gap-2 rounded-full border border-neutral-200 bg-neutral-50 py-1 pl-1 pr-3 lg:flex">
@@ -84,9 +86,11 @@ export default function Navbar() {
             <Link to="/jobs" className="btn-ghost justify-start">
               Jobs
             </Link>
-            <Link to="/courses" className="btn-ghost justify-start">
-              Courses
-            </Link>
+            {user?.role !== "employer" ? (
+              <Link to="/courses" className="btn-ghost justify-start">
+                Courses
+              </Link>
+            ) : null}
             {user ? (
               <>
                 <div className="flex items-center gap-2 px-3 py-2">

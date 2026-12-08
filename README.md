@@ -206,7 +206,7 @@ separately using the dependencies in `backend/requirements.txt`.
 | `SECRET_KEY` | dev value | JWT signing key — **change in production** |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` | Token lifetime |
 | `DATABASE_URL` | SQLite | SQLAlchemy connection URL |
-| `CORS_ORIGINS` | localhost:5173 | Comma-separated allowed origins |
+| `CORS_ORIGINS` | localhost:5173, 127.0.0.1:5173, production Netlify URL | Comma-separated allowed origins |
 | `UPLOAD_DIR` | `uploads` | Validated CV storage directory |
 | `MAX_UPLOAD_MB` | `5` | Upload size limit |
 | `MIN_APPLY_MATCH_SCORE` | `50` | Minimum match % required to apply to a job |
@@ -282,8 +282,29 @@ score    = round(100 × (0.6 × semantic + 0.4 × overlap), 1)
 | `courses` | catalog used by the RAG advisor |
 | `recommendations` | persisted match/course advice snapshots |
 
-Tables are created automatically on startup. Use Alembic in a real production deployment for
-versioned migrations.
+Tables are created automatically on startup; the app also adds the `qualifications` column to
+older `jobs` tables. Use Alembic in a real production deployment for versioned migrations.
+
+### Move existing SQLite data to PostgreSQL
+
+The app uses SQLite locally by default and connects to PostgreSQL when `DATABASE_URL` is set.
+To preserve records, first create a new, empty PostgreSQL database. Stop the backend while
+migrating so new SQLite writes are not missed. Set `POSTGRES_DATABASE_URL` to the PostgreSQL
+connection URL in the environment where the migration will run, then run this from `backend/`:
+
+```powershell
+python migrate_sqlite_to_postgres.py --source .\talentmatch.db
+```
+
+The script refuses to overwrite a PostgreSQL database that already contains application records,
+copies the application tables in dependency order, preserves IDs, and prints row counts. Use the
+PostgreSQL external URL when running locally; for a SQLite file on Render, run the script in the
+backend service's Shell with the database URL stored as `POSTGRES_DATABASE_URL` and use the exact
+SQLite file path. After verifying the counts, set Render's `DATABASE_URL` to the PostgreSQL URL and
+restart the backend. Keep the SQLite file unchanged until the PostgreSQL deployment is verified.
+
+CV files are stored outside the database. Copy the files under `backend/uploads` separately to
+persistent storage and configure `UPLOAD_DIR` accordingly if those files must remain available.
 
 ---
 
@@ -381,7 +402,7 @@ npm run preview
 | First request is slow / model download | Set `EMBEDDING_BACKEND=hashing`, or pre-download MiniLM. |
 | `torch` / `onnxruntime` DLL blocked or missing | Set `EMBEDDING_BACKEND=hashing`; Chroma automatically uses the JSON fallback. Install the Visual C++ redistributable to enable MiniLM/Chroma. |
 | Chroma errors | Delete `backend/chroma_data` and rerun `python seed.py`. A JSON fallback is used automatically if Chroma is unavailable. |
-| CORS error in browser | Add the frontend origin to `CORS_ORIGINS` and restart the API. |
+| CORS error in browser | Add the exact frontend origin (scheme + hostname, no path or trailing slash) to `CORS_ORIGINS` and restart the API. |
 | 401 after changing `SECRET_KEY` | Log in again; old tokens are invalid. |
 | “No readable text found” on CV | Use a text-based PDF or DOCX; image-only scans are not supported. |
 | No course recommendations | Run the seed script, or add courses and restart to rebuild the index. |
@@ -398,9 +419,9 @@ service: `https://talentmatch-d1n2.onrender.com`.
 1. Push this repository to GitHub.
 2. In Netlify, choose **Add new site → Import an existing project** and select the repository.
 3. Use the build settings from `netlify.toml` (base directory `frontend`), then deploy.
-4. In the Render backend service's environment settings, set `CORS_ORIGINS` to your Netlify
-   production URL (for example, `https://your-site-name.netlify.app`). Include any custom domain
-   as another comma-separated origin, then restart/redeploy the backend.
+4. In the Render backend service's environment settings, set `CORS_ORIGINS` to
+   `https://talentmatch-76e8.netlify.app`. Include any custom domain as another comma-separated
+   origin, then restart/redeploy the backend.
 
 If the Render API URL changes, update `VITE_API_URL` in `netlify.toml` and trigger a new Netlify
 deployment. Keep the backend's `DATABASE_URL` pointed at persistent PostgreSQL for durable user

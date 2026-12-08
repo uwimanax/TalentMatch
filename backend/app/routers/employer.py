@@ -13,9 +13,11 @@ from ..schemas import (
     JobCreate,
     JobOut,
     JobStatusUpdate,
+    CandidateEmailSend,
 )
 from ..services.ai import ai_service
 from ..services.embeddings import embedder, job_embedding_text
+from ..services.email import send_candidate_outreach_email
 from ..services.matching import compute_match
 from ..services.skills import merge_skills, normalize_skills
 
@@ -82,6 +84,7 @@ def create_job(
         employer_id=profile.id,
         title=payload.title.strip(),
         description=payload.description.strip(),
+        qualifications=payload.qualifications.strip(),
         required_skills=skills,
         location=payload.location,
         job_type=payload.job_type,
@@ -231,3 +234,72 @@ def job_candidates(
             )
         )
     return results
+
+
+@router.post("/jobs/{job_id}/candidates/send-emails")
+def send_candidate_emails(
+    job_id: int,
+    payload: CandidateEmailSend,
+    user: User = Depends(employer_only),
+    db: Session = Depends(get_db),
+) -> dict:
+    profile = _profile(user)
+    job = _own_job(db, profile.id, job_id)
+
+    applications = db.scalars(select(Application).where(Application.job_id == job.id)).all()
+    applied_by_seeker = {application.seeker_id: application for application in applications}
+
+    seekers = db.scalars(
+        select(JobSeekerProfile).options(
+            selectinload(JobSeekerProfile.user), selectinload(JobSeekerProfile.cvs)
+        )
+    ).all()
+
+    minimum = settings.min_apply_match_score
+
+    sent: list[dict] = []
+    failed: list[dict] = []
+
+    for seeker in seekers:
+        if seeker.user is None or not seeker.user.is_active:
+            continue
+        if seeker.id not in payload.candidate_ids:
+            continue
+        if seeker.id in applied_by_seeker:
+            failed.append(
+                {"candidate_id": seeker.id, "email": seeker.user.email, "reason": "already_applied"}
+            )
+            continue
+        active = [cv for cv in seeker.cvs if cv.is_active]
+        if not active:
+            continue
+        cv = max(active, key=lambda item: item.id)
+        skills = merge_skills(cv.skills, seeker.manual_skills)
+        match = compute_match(cv.embedding or [], job.embedding or [], skills, job.required_skills)
+        eligible = match["score"] >= minimum
+
+        if not eligible:
+            failed.append(
+                {"candidate_id": seeker.id, "email": seeker.user.email, "reason": "not_eligible"}
+            )
+            continue
+
+        apply_url = f"{settings.frontend_url.rstrip('/')}/jobs"
+
+        try:
+            send_candidate_outreach_email(
+                to_email=seeker.user.email,
+                full_name=seeker.user.full_name,
+                job_title=job.title,
+                apply_url=apply_url,
+            )
+            sent.append(
+                {"candidate_id": seeker.id, "email": seeker.user.email, "job_title": job.title}
+            )
+        except RuntimeError as e:
+            failed.append({"candidate_id": seeker.id, "email": seeker.user.email, "reason": str(e)})
+
+    return {
+        "sent": sent,
+        "failed": failed,
+    }

@@ -38,6 +38,7 @@ const TABS = [
 const EMPTY_JOB = {
   title: "",
   description: "",
+  qualifications: "",
   required_skills: "",
   location: "",
   job_type: "full_time",
@@ -347,9 +348,6 @@ export default function EmployerDashboard() {
             >
               <KeyRound size={16} /> Change password
             </button>
-            <button type="button" onClick={() => setTab("post")} className="btn-primary">
-              <PlusCircle size={16} /> Post a job
-            </button>
           </div>
         </div>
 
@@ -526,6 +524,20 @@ export default function EmployerDashboard() {
                 <p className="mt-1 text-xs text-neutral-400">
                   Minimum 30 characters. Be specific about tools and skills for better matching.
                 </p>
+              </div>
+
+              <div>
+                <label htmlFor="qualifications" className="label">
+                  Qualifications <span className="font-normal text-neutral-400">(optional)</span>
+                </label>
+                <textarea
+                  id="qualifications"
+                  className="input resize-y"
+                  rows={3}
+                  placeholder="e.g. Bachelor's degree, 3+ years experience..."
+                  value={form.qualifications}
+                  onChange={(event) => setForm({ ...form, qualifications: event.target.value })}
+                />
               </div>
 
               <div>

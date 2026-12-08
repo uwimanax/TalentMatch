@@ -1,6 +1,7 @@
 import logging
 import smtplib
 from email.message import EmailMessage
+from html import escape
 
 from ..config import settings
 
@@ -167,3 +168,70 @@ def send_password_reset_email(to_email: str, reset_url: str) -> None:
             server.send_message(message)
 
     logger.info("Password reset email sent to %s", to_email)
+
+
+def send_candidate_outreach_email(to_email: str, full_name: str, job_title: str, apply_url: str) -> None:
+    """Send an email to a qualified candidate asking to apply for a job."""
+    if not smtp_configured():
+        raise RuntimeError("SMTP is not configured")
+
+    message = EmailMessage()
+    from_addr = settings.smtp_from_email.strip()
+    if settings.smtp_from_name:
+        message["From"] = f"{settings.smtp_from_name} <{from_addr}>"
+    else:
+        message["From"] = from_addr
+    message["To"] = to_email
+    message["Subject"] = f"Job opportunity: {job_title} at TalentMatch AI"
+
+    message.set_content(
+        f"Dear {full_name},\n\n"
+        f"We noticed your profile matches well with our recent job posting for: {job_title}.\n\n"
+        f"We'd love to invite you to apply for this position. Your skills and experience seem like a great fit.\n\n"
+        f"Apply here: {apply_url}\n\n"
+        f"If you're interested, please click the link above to submit your application.\n\n"
+        f"Best regards,\n"
+        f"The TalentMatch AI Team"
+    )
+
+    add_alternative_html(message, job_title, apply_url)
+
+    if settings.smtp_use_ssl:
+        with smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=20) as server:
+            if settings.smtp_user:
+                server.login(settings.smtp_user, settings.smtp_password)
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=20) as server:
+            server.ehlo()
+            if settings.smtp_use_tls:
+                server.starttls()
+                server.ehlo()
+            if settings.smtp_user:
+                server.login(settings.smtp_user, settings.smtp_password)
+            server.send_message(message)
+
+    logger.info("Candidate outreach email sent to %s for job %s", to_email, job_title)
+
+
+def add_alternative_html(message: EmailMessage, job_title: str, apply_url: str) -> None:
+    """Add HTML alternative version of the candidate outreach email."""
+    safe_job_title = escape(job_title)
+    safe_apply_url = escape(apply_url, quote=True)
+    html = f"""\
+<html>
+  <body style="font-family:Arial,sans-serif;line-height:1.5;color:#171717;">
+    <h2>Job opportunity: {safe_job_title}</h2>
+    <p>We noticed your profile matches well with our recent job posting.</p>
+    <p>We'd love to invite you to apply for this position. Your skills and experience seem like a great fit.</p>
+    <p>
+      <a href="{safe_apply_url}" style="display:inline-block;padding:10px 16px;background:#000000;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">
+        Apply for this job
+      </a>
+    </p>
+    <p style="font-size:13px;color:#525252;">If you're interested, please click the link above to submit your application.</p>
+    <p>Best regards<br/>The TalentMatch AI Team</p>
+  </body>
+</html>
+"""
+    message.add_alternative(html, subtype="html")

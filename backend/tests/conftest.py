@@ -17,7 +17,9 @@ os.environ["UPLOAD_DIR"] = str(TEMP_ROOT / "uploads")
 os.environ["CHROMA_DIR"] = str(TEMP_ROOT / "chroma")
 os.environ["EMBEDDING_BACKEND"] = "hashing"
 os.environ["ANTHROPIC_API_KEY"] = ""
-os.environ["CORS_ORIGINS"] = "http://localhost:5173"
+os.environ["CORS_ORIGINS"] = (
+    "http://localhost:5173,https://talentmatch-76e8.netlify.app"
+)
 os.environ["SMTP_HOST"] = ""
 os.environ["SMTP_FROM_EMAIL"] = ""
 

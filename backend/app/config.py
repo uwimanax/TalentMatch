@@ -19,7 +19,10 @@ class Settings(BaseSettings):
     otp_resend_cooldown_seconds: int = 60
 
     database_url: str = "sqlite:///./talentmatch.db"
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "https://talentmatch-76e8.netlify.app"
+    )
     frontend_url: str = "http://localhost:5173"
 
     upload_dir: str = "uploads"
