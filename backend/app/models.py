@@ -80,6 +80,9 @@ class JobSeekerProfile(Base):
     applications: Mapped[list["Application"]] = relationship(
         back_populates="seeker", cascade="all, delete-orphan", passive_deletes=True
     )
+    invitations: Mapped[list["Invitation"]] = relationship(
+        back_populates="seeker", cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
 class CV(Base):
@@ -153,6 +156,9 @@ class Job(Base):
     applications: Mapped[list["Application"]] = relationship(
         back_populates="job", cascade="all, delete-orphan", passive_deletes=True
     )
+    invitations: Mapped[list["Invitation"]] = relationship(
+        back_populates="job", cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
 class Application(Base):
@@ -177,6 +183,27 @@ class Application(Base):
     job: Mapped[Job] = relationship(back_populates="applications")
     seeker: Mapped[JobSeekerProfile] = relationship(back_populates="applications")
     cv: Mapped[CV | None] = relationship(back_populates="applications")
+
+
+class Invitation(Base):
+    __tablename__ = "invitations"
+    __table_args__ = (
+        UniqueConstraint("job_id", "seeker_id", name="uq_invitation_job_seeker"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(
+        ForeignKey("jobs.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    seeker_id: Mapped[int] = mapped_column(
+        ForeignKey("job_seeker_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending, sent, applied, failed
+    message: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    job: Mapped[Job] = relationship(back_populates="invitations")
+    seeker: Mapped[JobSeekerProfile] = relationship(back_populates="invitations")
 
 
 class Course(Base):

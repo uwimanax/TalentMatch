@@ -83,6 +83,9 @@ export default function EmployerDashboard() {
   const [candidatesLoading, setCandidatesLoading] = useState(false);
   const [candidatesError, setCandidatesError] = useState("");
   const [candidateFilter, setCandidateFilter] = useState("all");
+  const [selectedCandidateIds, setSelectedCandidateIds] = useState([]);
+  const [invitationMessage, setInvitationMessage] = useState("");
+  const [isInviting, setIsInviting] = useState(false);
   const [actionId, setActionId] = useState(null);
   const [actionError, setActionError] = useState("");
 
@@ -138,6 +141,9 @@ export default function EmployerDashboard() {
   const selectedJob = jobs.find((job) => job.id === selectedJobId) || null;
   const appliedCandidates = candidates.filter((candidate) => candidate.applied);
   const eligibleCandidates = candidates.filter((candidate) => candidate.eligible);
+  const invitedCandidates = candidates.filter(
+    (candidate) => candidate.invitation_status === "invited"
+  );
   const visibleCandidates =
     candidateFilter === "applied"
       ? appliedCandidates
@@ -281,6 +287,32 @@ export default function EmployerDashboard() {
     }
   }
 
+  async function inviteCandidates() {
+    setIsInviting(true);
+    const ids = selectedCandidateIds;
+    const message = invitationMessage;
+    if (ids.length === 0) {
+      setIsInviting(false);
+      return;
+    }
+    try {
+      await api.post(`/employer/jobs/${selectedJobId}/candidates/invite`, {
+        candidate_ids: ids,
+        message,
+      });
+      setSelectedCandidateIds([]);
+      setInvitationMessage("");
+      setNotice({
+        variant: "success",
+        message: `Invitation sent to ${ids.length} candidate${ids.length > 1 ? "s" : ""}.`,
+      });
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setIsInviting(false);
+    }
+  }
+
   async function deleteJob(job) {
     const confirmed = window.confirm(
       `Delete “${job.title}”? Applications for this job will also be removed. This cannot be undone.`,
@@ -323,15 +355,9 @@ export default function EmployerDashboard() {
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-neutral-900">
-              Employer workspace
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
               {profile?.company_name || "Your company"}
             </h1>
-            <p className="mt-1 text-sm text-neutral-500">
-              Post roles, manage your listings and review ranked candidates.
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setProfileOpen(true)} className="btn-secondary">
@@ -443,6 +469,14 @@ export default function EmployerDashboard() {
                     <div className="mt-5 flex flex-wrap gap-2">
                       <button type="button" onClick={() => openCandidates(job)} className="btn-primary">
                         <Users size={15} /> View candidates
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setSelectedJobId(job.id); setCandidateFilter("all"); setTab("candidates"); }}
+                        className="btn-secondary"
+                        disabled={job.status !== "open"}
+                      >
+                        <BriefcaseBusiness size={15} /> Qualified candidates
                       </button>
                       <button
                         type="button"
@@ -738,6 +772,7 @@ export default function EmployerDashboard() {
                   { key: "all", label: `All (${candidates.length})` },
                   { key: "applied", label: `Applied (${appliedCandidates.length})` },
                   { key: "eligible", label: `Eligible to apply (${eligibleCandidates.length})` },
+                  { key: "invited", label: `Invited (${invitedCandidates.length})` },
                 ].map((option) => (
                   <button
                     key={option.key}
@@ -749,6 +784,15 @@ export default function EmployerDashboard() {
                     {option.label}
                   </button>
                 ))}
+                {selectedCandidateIds.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => setSelectedCandidateIds([])}
+                  >
+                    <X size={15} /> Clear selection
+                  </button>
+                )}
               </div>
             ) : null}
 
@@ -780,33 +824,55 @@ export default function EmployerDashboard() {
               </div>
             ) : visibleCandidates.length ? (
               <div className="mt-5 space-y-4">
+                {selectedCandidateIds.length > 0 ? (
+                  <div className="mb-4 flex items-center gap-2">
+                    <span className="text-sm text-neutral-600">
+                      {selectedCandidateIds.length} candidate{selectedCandidateIds.length > 1 ? "s" : ""} selected
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => inviteCandidates()}
+                      disabled={isInviting}
+                      className="btn-primary"
+                    >
+                      {isInviting ? (<Spinner size={15} />) : (<PlusCircle size={16} />)} {isInviting ? "Inviting" : "Invite to apply"}
+                    </button>
+                  </div>
+                ) : null}
                 {visibleCandidates.map((candidate) => (
-                  <article key={candidate.seeker_id} className="card p-5">
+                  <article
+                    key={candidate.seeker_id}
+                    className="card p-5"
+                    style={{ borderLeft: `4px solid ${
+                      candidate.invitation_status === "invited"
+                        ? "#3b82f6"
+                        : candidate.applied
+                          ? "#10b981"
+                          : "#6b7280"
+                    }` }}
+                  >
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="font-semibold text-neutral-900">{candidate.full_name}</h3>
-                          {candidate.applied ? (
-                            <span className="chip bg-neutral-100 text-black">
-                              <CheckCircle2 size={12} className="mr-1" /> Applied
-                            </span>
-                          ) : (
-                            <span className="chip bg-neutral-100 text-neutral-800">
-                              Eligible to apply
-                            </span>
-                          )}
+                          <span
+                            className="chip bg-neutral-100 text-neutral-800"
+                          >
+                            {candidate.invitation_status === "invited"
+                              ? "Invited"
+                              : candidate.applied
+                              ? <><CheckCircle2 size={12} className="mr-1" /> Applied</>
+                              : candidate.eligible
+                              ? <span className="text-neutral-800">Eligible</span>
+                              : "Eligible to apply"
+                            }
+                          </span>
                         </div>
                         <p className="mt-1 text-sm text-neutral-600">
                           {candidate.headline || "Candidate"}
                           {candidate.location ? ` · ${candidate.location}` : ""}
                         </p>
                         <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-500">
-                          <a
-                            className="inline-flex items-center gap-1 hover:text-neutral-900"
-                            href={`mailto:${candidate.email}`}
-                          >
-                            <Mail size={13} /> {candidate.email}
-                          </a>
                           <span className="inline-flex items-center gap-1">
                             <FileText size={13} /> {candidate.cv_filename || "CV"}
                           </span>

@@ -1,6 +1,11 @@
 from sqlalchemy import create_engine, inspect, text
 
-from app.database import ensure_job_qualifications_column
+from app.database import ensure_job_qualifications_column, normalize_database_url
+
+
+def test_postgres_legacy_url_is_normalized():
+    assert normalize_database_url("postgres://host/db") == "postgresql://host/db"
+    assert normalize_database_url("sqlite:///app.db") == "sqlite:///app.db"
 
 
 def test_legacy_jobs_table_gets_qualifications_column():

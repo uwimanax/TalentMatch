@@ -38,7 +38,6 @@ import { formatDate, formatRelative, initials, jobTypeLabel } from "../lib/utils
 const TABS = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
   { key: "jobs", label: "Jobs", icon: BriefcaseBusiness },
-  { key: "courses", label: "Courses", icon: GraduationCap },
   { key: "applications", label: "Applications", icon: FileText },
 ];
 
@@ -127,10 +126,6 @@ export default function SeekerDashboard() {
   const [applyOtpError, setApplyOtpError] = useState("");
   const [applyOtpNotice, setApplyOtpNotice] = useState("");
 
-  const [advice, setAdvice] = useState(null);
-  const [adviceLoading, setAdviceLoading] = useState(false);
-  const [adviceError, setAdviceError] = useState("");
-
   const [courseJob, setCourseJob] = useState(null);
   const [jobAdvice, setJobAdvice] = useState(null);
   const [jobAdviceLoading, setJobAdviceLoading] = useState(false);
@@ -184,7 +179,6 @@ export default function SeekerDashboard() {
 
   useEffect(() => {
     if (tab === "jobs" && cv && !jobsLoaded) loadJobs();
-    if (tab === "courses" && cv && !advice) loadAdvice();
     if (tab === "applications") loadApplications();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, cv]);
@@ -230,19 +224,6 @@ export default function SeekerDashboard() {
     }
   }
 
-  async function loadAdvice() {
-    setAdviceLoading(true);
-    setAdviceError("");
-    try {
-      const data = await api.get("/seeker/courses/recommended");
-      setAdvice(data);
-    } catch (err) {
-      setAdviceError(err.message);
-    } finally {
-      setAdviceLoading(false);
-    }
-  }
-
   async function handleFile(file) {
     if (!file) return;
     const extension = file.name.split(".").pop()?.toLowerCase();
@@ -263,7 +244,6 @@ export default function SeekerDashboard() {
       setProfile((previous) => (previous ? { ...previous, skills: data.effective_skills } : previous));
       setJobs([]);
       setJobsLoaded(false);
-      setAdvice(null);
       setNotice({ variant: "success", message: data.message });
       loadJobs();
     } catch (err) {
@@ -443,20 +423,11 @@ export default function SeekerDashboard() {
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-neutral-900">
-              Job seeker workspace
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
               Welcome back, {user?.full_name?.split(" ")[0] || "there"}
             </h1>
-            <p className="mt-1 text-sm text-neutral-500">
-              Your CV, matches, applications and course plan in one place.
-            </p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="hidden rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-500 shadow-sm sm:block">
-              {profile?.skills?.length || 0} skills detected
-            </span>
             <button type="button" onClick={() => setTab("jobs")} className="btn-primary">
               <Sparkles size={16} /> View matches
             </button>
@@ -846,7 +817,7 @@ export default function SeekerDashboard() {
                     ? [
                         "Open Recommended jobs and review your top three explanations.",
                         "Apply to a strong match with a short, tailored note.",
-                        "Use Courses to close the missing skills for a target role.",
+                        "Use “Courses to qualify” on a target job to close missing skills.",
                       ]
                     : [
                         "Upload a text-based PDF or DOCX CV to unlock matching.",
@@ -865,9 +836,6 @@ export default function SeekerDashboard() {
                 <div className="mt-5 grid gap-2">
                   <button type="button" onClick={() => setTab("jobs")} className="btn-primary w-full" disabled={!cv}>
                     <BriefcaseBusiness size={16} /> Browse matches
-                  </button>
-                  <button type="button" onClick={() => setTab("courses")} className="btn-secondary w-full" disabled={!cv}>
-                    <GraduationCap size={16} /> Course plan
                   </button>
                 </div>
               </section>
@@ -941,7 +909,7 @@ export default function SeekerDashboard() {
                   </section>
                 ) : (
                   <Alert variant="warning">
-                    No roles currently meet the {MIN_APPLY_MATCH_SCORE}% threshold. Use “Courses to qualify” on a target job or open the Courses tab to close skill gaps.
+                    No roles currently meet the {MIN_APPLY_MATCH_SCORE}% threshold. Use “Courses to qualify” on a target job to close skill gaps.
                   </Alert>
                 )}
 
@@ -976,47 +944,6 @@ export default function SeekerDashboard() {
                 />
               </div>
             )}
-          </div>
-        ) : null}
-
-        {tab === "courses" ? (
-          <div className="mt-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold text-neutral-900">Personalised course plan</h2>
-                <p className="muted">Built from gaps across your top matches, using only catalog courses.</p>
-              </div>
-              <button type="button" onClick={loadAdvice} disabled={adviceLoading || !cv} className="btn-secondary">
-                <RefreshCw size={15} className={adviceLoading ? "animate-spin" : ""} /> Refresh
-              </button>
-            </div>
-
-            {adviceError ? <Alert className="mt-4" variant="error">{adviceError}</Alert> : null}
-
-            {!cv ? (
-              <div className="mt-5">
-                <EmptyState
-                  icon={GraduationCap}
-                  title="A CV unlocks the course advisor"
-                  description="We need your extracted skills to identify gaps and retrieve courses."
-                  action={<button type="button" className="btn-primary" onClick={() => setTab("overview")}>Upload CV</button>}
-                />
-              </div>
-            ) : adviceLoading ? (
-              <div className="mt-5">
-                <SkeletonCard rows={4} />
-              </div>
-            ) : advice ? (
-              <div className="mt-5">
-                <AdvicePanel
-                  advice={advice.advice}
-                  gaps={advice.skill_gaps}
-                  courses={advice.courses}
-                  generatedBy={advice.generated_by}
-                  jobTitle={advice.job_title}
-                />
-              </div>
-            ) : null}
           </div>
         ) : null}
 

@@ -287,24 +287,26 @@ older `jobs` tables. Use Alembic in a real production deployment for versioned m
 
 ### Move existing SQLite data to PostgreSQL
 
-The app uses SQLite locally by default and connects to PostgreSQL when `DATABASE_URL` is set.
-To preserve records, first create a new, empty PostgreSQL database. Stop the backend while
-migrating so new SQLite writes are not missed. Set `POSTGRES_DATABASE_URL` to the PostgreSQL
-connection URL in the environment where the migration will run, then run this from `backend/`:
+The migration utility copies application records from SQLite into an empty PostgreSQL database,
+preserving IDs and printing row counts. Back up both databases first. From `backend/`, set
+`POSTGRES_DATABASE_URL` to the destination database's **external** URL, then run:
 
 ```powershell
+$env:POSTGRES_DATABASE_URL = Read-Host "Render PostgreSQL external URL"
 python migrate_sqlite_to_postgres.py --source .\talentmatch.db
+$env:POSTGRES_DATABASE_URL = $null
 ```
 
-The script refuses to overwrite a PostgreSQL database that already contains application records,
-copies the application tables in dependency order, preserves IDs, and prints row counts. Use the
-PostgreSQL external URL when running locally; for a SQLite file on Render, run the script in the
-backend service's Shell with the database URL stored as `POSTGRES_DATABASE_URL` and use the exact
-SQLite file path. After verifying the counts, set Render's `DATABASE_URL` to the PostgreSQL URL and
-restart the backend. Keep the SQLite file unchanged until the PostgreSQL deployment is verified.
+Use the Render PostgreSQL **external** URL for this migration from your computer; Render's
+internal URL is for services in the same Render region. The script refuses to copy into a
+non-empty database. Review its row counts before setting the backend service's `DATABASE_URL` to
+the PostgreSQL **internal** URL and deploying. Do not run `seed.py --reset` against a database
+containing real data.
 
-CV files are stored outside the database. Copy the files under `backend/uploads` separately to
-persistent storage and configure `UPLOAD_DIR` accordingly if those files must remain available.
+CV files are stored on the filesystem, not in PostgreSQL. Moving the database does not move
+uploaded files. Copy files under `backend/uploads` to persistent storage while preserving their
+filenames, and configure `UPLOAD_DIR` to use that storage. Render's Free web services have
+ephemeral filesystems, so uploaded CVs can be lost when the service restarts or deploys.
 
 ---
 

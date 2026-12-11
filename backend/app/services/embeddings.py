@@ -64,6 +64,7 @@ class EmbeddingService:
         self._lock = threading.Lock()
 
     def _load(self) -> None:
+        """Load the embedding model lazily on first call."""
         if self._backend is not None:
             return
         with self._lock:
@@ -71,7 +72,7 @@ class EmbeddingService:
                 return
             if settings.embedding_backend.lower() == "hashing":
                 self._backend = "hashing"
-                logger.info("Embedding backend forced to deterministic hashing")
+                logger.info("Embedding backend: hashing (deterministic, no model download)")
                 return
             try:
                 from sentence_transformers import SentenceTransformer

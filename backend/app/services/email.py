@@ -170,7 +170,9 @@ def send_password_reset_email(to_email: str, reset_url: str) -> None:
     logger.info("Password reset email sent to %s", to_email)
 
 
-def send_candidate_outreach_email(to_email: str, full_name: str, job_title: str, apply_url: str) -> None:
+def send_candidate_outreach_email(
+    to_email: str, full_name: str, job_title: str, apply_url: str, message: str | None = None
+) -> None:
     """Send an email to a qualified candidate asking to apply for a job."""
     if not smtp_configured():
         raise RuntimeError("SMTP is not configured")
@@ -184,15 +186,21 @@ def send_candidate_outreach_email(to_email: str, full_name: str, job_title: str,
     message["To"] = to_email
     message["Subject"] = f"Job opportunity: {job_title} at TalentMatch AI"
 
-    message.set_content(
+    body = (
         f"Dear {full_name},\n\n"
         f"We noticed your profile matches well with our recent job posting for: {job_title}.\n\n"
+    )
+    if message:
+        body += f"{message}\n\n"
+    body += (
         f"We'd love to invite you to apply for this position. Your skills and experience seem like a great fit.\n\n"
         f"Apply here: {apply_url}\n\n"
         f"If you're interested, please click the link above to submit your application.\n\n"
         f"Best regards,\n"
         f"The TalentMatch AI Team"
     )
+
+    message.set_content(body)
 
     add_alternative_html(message, job_title, apply_url)
 

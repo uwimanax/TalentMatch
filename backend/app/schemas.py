@@ -254,6 +254,7 @@ class CandidateOut(BaseModel):
     eligible: bool = False
     application_id: int | None = None
     cv_filename: str | None = None
+    invitation_status: str | None = None
 
 
 class CandidateEmailSend(BaseModel):

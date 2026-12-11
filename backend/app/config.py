@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     max_upload_mb: int = 5
 
     min_apply_match_score: float = 50.0
+    min_qualify_match_score: float = 70.0
 
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-sonnet-4-5-20250929"
