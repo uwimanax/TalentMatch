@@ -17,10 +17,35 @@ const STARTERS = [
   "Which skills should I learn?",
 ];
 
+const EMPLOYER_STARTERS = [
+  "Help me create a job",
+  "Draft a job posting",
+  "Suggest required skills for a role",
+];
+
+function extractJobDraft(content) {
+  const match = content.match(/\{[\s\S]*\}/);
+  if (!match) return null;
+  try {
+    const draft = JSON.parse(match[0]);
+    return draft?.action === "fill_job_draft" ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function ChatWidget() {
   const { user } = useAuth();
+  const isEmployer = user?.role === "employer";
+  const greeting = isEmployer
+    ? {
+        role: "assistant",
+        content:
+          "Hi! I can help you draft and improve a job posting, including the title, description, location, salary, deadline, job type, and required skills.",
+      }
+    : GREETING;
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState([GREETING]);
+  const [messages, setMessages] = useState([greeting]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -31,13 +56,17 @@ export default function ChatWidget() {
   useEffect(() => {
     if (!user) {
       setOpen(false);
-      setMessages([GREETING]);
+      setMessages([greeting]);
       setInput("");
       setSending(false);
       setError("");
       abortRef.current?.abort();
     }
   }, [user]);
+
+  useEffect(() => {
+    if (user) setMessages([greeting]);
+  }, [user?.role]);
 
   useEffect(() => {
     if (!open) return;
@@ -54,6 +83,7 @@ export default function ChatWidget() {
   async function send(text = input) {
     const message = text.trim();
     if (!message || sending) return;
+    let streamedContent = "";
     const history = messages.slice(-8).map(({ role, content }) => ({ role, content }));
     setError("");
     setInput("");
@@ -71,11 +101,29 @@ export default function ChatWidget() {
         {
           signal: controller.signal,
           onToken: (chunk) => {
+            streamedContent += chunk;
             setMessages((prev) => {
               const next = [...prev];
               const last = next[next.length - 1];
               if (last?.role === "assistant") {
                 next[next.length - 1] = { ...last, content: last.content + chunk };
+              }
+              return next;
+            });
+          },
+          onDone: () => {
+            if (!isEmployer) return;
+            const draft = extractJobDraft(streamedContent);
+            if (!draft) return;
+            window.dispatchEvent(new CustomEvent("talentmatch:fill-job-draft", { detail: draft }));
+            setMessages((prev) => {
+              const next = [...prev];
+              const last = next[next.length - 1];
+              if (last?.role === "assistant") {
+                next[next.length - 1] = {
+                  ...last,
+                  content: "I've prepared the job draft. The create-job form has been filled for your review.",
+                };
               }
               return next;
             });
@@ -139,7 +187,9 @@ export default function ChatWidget() {
               </span>
               <div>
                 <p className="text-sm font-semibold text-neutral-900">TalentMatch Assistant</p>
-                <p className="text-xs text-neutral-500">Job matches & profile help</p>
+                <p className="text-xs text-neutral-500">
+                  {isEmployer ? "Job posting assistant" : "Job matches & profile help"}
+                </p>
               </div>
             </div>
             <button type="button" onClick={close} className="btn-ghost !p-2" aria-label="Close chat">
@@ -177,7 +227,7 @@ export default function ChatWidget() {
 
           {messages.length === 1 ? (
             <div className="flex flex-wrap gap-2 border-t border-neutral-100 px-4 py-3">
-              {STARTERS.map((starter) => (
+              {(isEmployer ? EMPLOYER_STARTERS : STARTERS).map((starter) => (
                 <button
                   key={starter}
                   type="button"
@@ -210,7 +260,11 @@ export default function ChatWidget() {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               maxLength={2000}
-              placeholder="Ask about matches, scores, or your CV…"
+              placeholder={
+                isEmployer
+                  ? "Ask for help creating or improving a job…"
+                  : "Ask about matches, scores, or your CV…"
+              }
               className="input !py-2"
               aria-label="Chat message"
             />

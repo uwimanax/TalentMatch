@@ -3,6 +3,7 @@ import {
   Building2,
   CalendarDays,
   CheckCircle2,
+  Edit3,
   FileText,
   KeyRound,
   Mail,
@@ -31,7 +32,6 @@ import { formatDate, formatRelative, formatSalary, jobTypeLabel } from "../lib/u
 
 const TABS = [
   { key: "jobs", label: "My jobs", icon: BriefcaseBusiness },
-  { key: "post", label: "Post a job", icon: PlusCircle },
   { key: "candidates", label: "Candidates", icon: Users },
 ];
 
@@ -57,6 +57,11 @@ export default function EmployerDashboard() {
   const [tab, setTab] = useState(
     TABS.some((item) => item.key === requestedTab) ? requestedTab : "jobs",
   );
+  const [showingCreateJob, setShowingCreateJob] = useState(false);
+  const [editingJob, setEditingJob] = useState(null);
+  const [editForm, setEditForm] = useState(EMPTY_JOB);
+  const [editing, setEditing] = useState(false);
+  const [editError, setEditError] = useState("");
   const [profile, setProfile] = useState(null);
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -76,7 +81,6 @@ export default function EmployerDashboard() {
   const [form, setForm] = useState(EMPTY_JOB);
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState("");
-  const [createdJob, setCreatedJob] = useState(null);
 
   const [selectedJobId, setSelectedJobId] = useState(null);
   const [candidates, setCandidates] = useState([]);
@@ -138,6 +142,30 @@ export default function EmployerDashboard() {
     return () => clearTimeout(timer);
   }, [notice]);
 
+  useEffect(() => {
+    function fillJobDraft(event) {
+      const draft = event.detail || {};
+      setForm({
+        title: draft.title || "",
+        description: draft.description || "",
+        qualifications: "",
+        required_skills: Array.isArray(draft.required_skills)
+          ? draft.required_skills.join(", ")
+          : "",
+        location: draft.location || "",
+        job_type: draft.job_type || "full_time",
+        salary_min: draft.salary_min ?? "",
+        salary_max: draft.salary_max ?? "",
+        currency: draft.currency || "EUR",
+        deadline: draft.deadline || "",
+      });
+      setPostError("");
+      setShowingCreateJob(true);
+    }
+    window.addEventListener("talentmatch:fill-job-draft", fillJobDraft);
+    return () => window.removeEventListener("talentmatch:fill-job-draft", fillJobDraft);
+  }, []);
+
   const selectedJob = jobs.find((job) => job.id === selectedJobId) || null;
   const appliedCandidates = candidates.filter((candidate) => candidate.applied);
   const eligibleCandidates = candidates.filter((candidate) => candidate.eligible);
@@ -191,7 +219,6 @@ export default function EmployerDashboard() {
     event.preventDefault();
     setPosting(true);
     setPostError("");
-    setCreatedJob(null);
     try {
       const payload = {
         title: form.title.trim(),
@@ -209,7 +236,6 @@ export default function EmployerDashboard() {
       };
       const job = await api.post("/employer/jobs", payload);
       setJobs((previous) => [job, ...previous]);
-      setCreatedJob(job);
       setForm(EMPTY_JOB);
       setTab("jobs");
       setNotice({ variant: "success", message: "Job posted. Skills were auto-extracted from the description." });
@@ -217,6 +243,54 @@ export default function EmployerDashboard() {
       setPostError(err.message);
     } finally {
       setPosting(false);
+    }
+  }
+
+  function openEditJob(job) {
+    setEditingJob(job);
+    setEditError("");
+    setEditForm({
+      title: job.title || "",
+      description: job.description || "",
+      qualifications: "",
+      required_skills: (job.required_skills || []).join(", "),
+      location: job.location || "",
+      job_type: job.job_type || "full_time",
+      salary_min: job.salary_min ?? "",
+      salary_max: job.salary_max ?? "",
+      currency: job.currency || "EUR",
+      deadline: job.deadline ? job.deadline.slice(0, 10) : "",
+    });
+  }
+
+  async function handleEditJob(event) {
+    event.preventDefault();
+    if (!editingJob) return;
+    setEditing(true);
+    setEditError("");
+    try {
+      const payload = {
+        title: editForm.title.trim(),
+        description: editForm.description.trim(),
+        required_skills: editForm.required_skills
+          .split(",")
+          .map((skill) => skill.trim())
+          .filter(Boolean),
+        location: editForm.location.trim() || null,
+        job_type: editForm.job_type,
+        salary_min: editForm.salary_min === "" ? null : Number(editForm.salary_min),
+        salary_max: editForm.salary_max === "" ? null : Number(editForm.salary_max),
+        currency: editForm.currency.trim() || "USD",
+        deadline: editForm.deadline || null,
+      };
+      const updated = await api.patch(`/employer/jobs/${editingJob.id}`, payload);
+      setJobs((previous) => previous.map((item) => (item.id === updated.id ? updated : item)));
+      setEditingJob(null);
+      setNotice({ variant: "success", message: "Job updated." });
+    } catch (err) {
+      setEditError(err.message);
+    } finally {
+      setEditing(false);
     }
   }
 
@@ -402,19 +476,14 @@ export default function EmployerDashboard() {
                 <h2 className="text-lg font-semibold text-neutral-900">Your job posts</h2>
                 <p className="muted">You can only edit, close or delete your own jobs.</p>
               </div>
-              <button type="button" onClick={loadJobs} className="btn-secondary">
-                <RefreshCw size={15} /> Refresh
+              <button
+                type="button"
+                onClick={() => setShowingCreateJob(true)}
+                className="btn-primary flex items-center gap-2"
+              >
+                <PlusCircle size={16} /> Create Job
               </button>
             </div>
-
-            {createdJob ? (
-              <Alert className="mt-4" variant="success">
-                <p className="font-semibold">“{createdJob.title}” is live.</p>
-                <p className="mt-1 text-xs">
-                  Auto-extracted skills: {(createdJob.required_skills || []).join(", ") || "none detected — add them manually next time."}
-                </p>
-              </Alert>
-            ) : null}
 
             {jobs.length ? (
               <div className="mt-5 space-y-4">
@@ -467,8 +536,8 @@ export default function EmployerDashboard() {
                     </div>
 
                     <div className="mt-5 flex flex-wrap gap-2">
-                      <button type="button" onClick={() => openCandidates(job)} className="btn-primary">
-                        <Users size={15} /> View candidates
+                      <button type="button" onClick={() => openEditJob(job)} className="btn-primary">
+                        <Edit3 size={15} /> Edit job
                       </button>
                       <button
                         type="button"
@@ -681,24 +750,6 @@ export default function EmployerDashboard() {
             </form>
 
             <aside className="space-y-5">
-              {createdJob ? (
-                <div className="card p-5">
-                  <p className="flex items-center gap-2 text-sm font-semibold text-neutral-800">
-                    <CheckCircle2 size={16} /> Last job published
-                  </p>
-                  <h3 className="mt-2 font-semibold text-neutral-900">{createdJob.title}</h3>
-                  <p className="mt-1 text-xs text-neutral-500">
-                    {createdJob.application_count} applications · {formatDate(createdJob.deadline)}
-                  </p>
-                  <div className="mt-3">
-                    <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                      Extracted skills
-                    </p>
-                    <SkillList skills={createdJob.required_skills} variant="course" limit={10} />
-                  </div>
-                </div>
-              ) : null}
-
               <div className="rounded-2xl border border-neutral-200 bg-neutral-100/70 p-5">
                 <p className="flex items-center gap-2 text-sm font-semibold text-black">
                   <Sparkles size={15} /> How matching works
@@ -993,6 +1044,282 @@ export default function EmployerDashboard() {
             <button type="submit" className="btn-primary" disabled={savingProfile}>
               {savingProfile ? <Spinner /> : <Save size={15} />}
               {savingProfile ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(editingJob)}
+        onClose={() => setEditingJob(null)}
+        title="Edit Job"
+        description="Update this job posting."
+      >
+        <form onSubmit={handleEditJob} className="space-y-5">
+          {editError ? <Alert variant="error">{editError}</Alert> : null}
+
+          <div>
+            <label htmlFor="edit_job_title" className="label">Job title</label>
+            <input
+              id="edit_job_title"
+              required
+              minLength={3}
+              maxLength={160}
+              className="input"
+              value={editForm.title}
+              onChange={(event) => setEditForm({ ...editForm, title: event.target.value })}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="edit_job_description" className="label">Job description</label>
+            <textarea
+              id="edit_job_description"
+              required
+              minLength={30}
+              maxLength={20000}
+              rows={7}
+              className="input resize-y"
+              value={editForm.description}
+              onChange={(event) => setEditForm({ ...editForm, description: event.target.value })}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="edit_job_required_skills" className="label">
+              Required skills <span className="font-normal text-neutral-400">(comma separated)</span>
+            </label>
+            <input
+              id="edit_job_required_skills"
+              className="input"
+              value={editForm.required_skills}
+              onChange={(event) => setEditForm({ ...editForm, required_skills: event.target.value })}
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="edit_job_location" className="label">Location</label>
+              <input
+                id="edit_job_location"
+                className="input"
+                value={editForm.location}
+                onChange={(event) => setEditForm({ ...editForm, location: event.target.value })}
+              />
+            </div>
+            <div>
+              <label htmlFor="edit_job_job_type" className="label">Job type</label>
+              <select
+                id="edit_job_job_type"
+                className="input"
+                value={editForm.job_type}
+                onChange={(event) => setEditForm({ ...editForm, job_type: event.target.value })}
+              >
+                <option value="full_time">Full-time</option>
+                <option value="part_time">Part-time</option>
+                <option value="contract">Contract</option>
+                <option value="internship">Internship</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="edit_job_salary_min" className="label">Salary minimum</label>
+              <input
+                id="edit_job_salary_min"
+                type="number"
+                min="0"
+                className="input"
+                value={editForm.salary_min}
+                onChange={(event) => setEditForm({ ...editForm, salary_min: event.target.value })}
+              />
+            </div>
+            <div>
+              <label htmlFor="edit_job_salary_max" className="label">Salary maximum</label>
+              <input
+                id="edit_job_salary_max"
+                type="number"
+                min="0"
+                className="input"
+                value={editForm.salary_max}
+                onChange={(event) => setEditForm({ ...editForm, salary_max: event.target.value })}
+              />
+            </div>
+            <div>
+              <label htmlFor="edit_job_currency" className="label">Currency</label>
+              <input
+                id="edit_job_currency"
+                maxLength={10}
+                className="input"
+                value={editForm.currency}
+                onChange={(event) => setEditForm({ ...editForm, currency: event.target.value.toUpperCase() })}
+              />
+            </div>
+            <div>
+              <label htmlFor="edit_job_deadline" className="label">Application deadline</label>
+              <input
+                id="edit_job_deadline"
+                type="date"
+                min={today}
+                className="input"
+                value={editForm.deadline}
+                onChange={(event) => setEditForm({ ...editForm, deadline: event.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3">
+            <button type="button" className="btn-secondary" onClick={() => setEditingJob(null)}>
+              Cancel
+            </button>
+            <button type="submit" disabled={editing} className="btn-primary">
+              {editing ? <Spinner /> : <Save size={15} />}
+              {editing ? "Saving…" : "Save changes"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={showingCreateJob}
+        onClose={() => setShowingCreateJob(false)}
+        title="Create New Job"
+        description="Publish a new job posting with automatic skill extraction."
+      >
+        <form onSubmit={handlePostJob} className="space-y-5">
+          {postError ? <Alert variant="error">{postError}</Alert> : null}
+
+          <div>
+            <label htmlFor="job_title" className="label">Job title</label>
+            <input
+              id="job_title"
+              required
+              minLength={3}
+              maxLength={160}
+              className="input"
+              placeholder="Senior Full Stack Engineer"
+              value={form.title}
+              onChange={(event) => setForm({ ...form, title: event.target.value })}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="job_description" className="label">
+              Job description
+            </label>
+            <textarea
+              id="job_description"
+              required
+              minLength={30}
+              maxLength={20000}
+              rows={7}
+              className="input resize-y"
+              placeholder="Describe responsibilities, stack and requirements…"
+              value={form.description}
+              onChange={(event) => setForm({ ...form, description: event.target.value })}
+            />
+            <p className="mt-1 text-xs text-neutral-400">
+              Minimum 30 characters. Be specific about tools and skills for better matching.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="job_required_skills" className="label">
+              Required skills <span className="font-normal text-neutral-400">(optional)</span>
+            </label>
+            <input
+              id="job_required_skills"
+              className="input"
+              placeholder="React, TypeScript, PostgreSQL"
+              value={form.required_skills}
+              onChange={(event) => setForm({ ...form, required_skills: event.target.value })}
+            />
+            <p className="mt-1 text-xs text-neutral-400">
+              Leave blank to rely fully on automatic extraction.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="job_location" className="label">Location</label>
+              <input
+                id="job_location"
+                className="input"
+                placeholder="Remote (EU)"
+                value={form.location}
+                onChange={(event) => setForm({ ...form, location: event.target.value })}
+              />
+            </div>
+            <div>
+              <label htmlFor="job_job_type" className="label">Job type</label>
+              <select
+                id="job_job_type"
+                className="input"
+                value={form.job_type}
+                onChange={(event) => setForm({ ...form, job_type: event.target.value })}
+              >
+                <option value="full_time">Full-time</option>
+                <option value="part_time">Part-time</option>
+                <option value="contract">Contract</option>
+                <option value="internship">Internship</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="job_salary_min" className="label">Salary minimum</label>
+              <input
+                id="job_salary_min"
+                type="number"
+                min="0"
+                className="input"
+                placeholder="70000"
+                value={form.salary_min}
+                onChange={(event) => setForm({ ...form, salary_min: event.target.value })}
+              />
+            </div>
+            <div>
+              <label htmlFor="job_salary_max" className="label">Salary maximum</label>
+              <input
+                id="job_salary_max"
+                type="number"
+                min="0"
+                className="input"
+                placeholder="95000"
+                value={form.salary_max}
+                onChange={(event) => setForm({ ...form, salary_max: event.target.value })}
+              />
+            </div>
+            <div>
+              <label htmlFor="job_currency" className="label">Currency</label>
+              <input
+                id="job_currency"
+                maxLength={10}
+                className="input"
+                value={form.currency}
+                onChange={(event) => setForm({ ...form, currency: event.target.value.toUpperCase() })}
+              />
+            </div>
+            <div>
+              <label htmlFor="job_deadline" className="label">Application deadline</label>
+              <input
+                id="job_deadline"
+                type="date"
+                min={today}
+                className="input"
+                value={form.deadline}
+                onChange={(event) => setForm({ ...form, deadline: event.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setShowingCreateJob(false)}
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={posting} className="btn-primary">
+              {posting ? <Spinner /> : <PlusCircle size={16} />}
+              {posting ? "Creating…" : "Create Job"}
             </button>
           </div>
         </form>

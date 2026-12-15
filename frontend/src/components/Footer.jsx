@@ -27,7 +27,6 @@ export default function Footer() {
               <li><Link className="hover:text-white" to="/jobs">Browse jobs</Link></li>
               <li><Link className="hover:text-white" to="/register">Create account</Link></li>
               <li><Link className="hover:text-white" to="/login">Login</Link></li>
-              <li><Link className="hover:text-white" to="/courses">Course catalog</Link></li>
             </ul>
           </div>
           <div className="col-span-2 sm:col-span-1">

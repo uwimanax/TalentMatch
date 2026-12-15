@@ -1,7 +1,6 @@
 import { Link, Route, Routes } from "react-router-dom";
 import ChatWidget from "./components/ChatWidget";
 import ProtectedRoute from "./components/ProtectedRoute";
-import Courses from "./pages/Courses";
 import EmployerDashboard from "./pages/EmployerDashboard";
 import ForgotPassword from "./pages/ForgotPassword";
 import Home from "./pages/Home";
@@ -24,7 +23,6 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/jobs" element={<Jobs />} />
-        <Route path="/courses" element={<Courses />} />
         <Route
           path="/seeker"
           element={

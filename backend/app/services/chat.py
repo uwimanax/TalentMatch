@@ -166,12 +166,29 @@ def build_chat_context(db: Session, user: User) -> dict[str, Any]:
 
 
 def build_system_prompt(context: dict[str, Any]) -> str:
+    role_instructions = ""
+    if context.get("role") == "employer":
+        role_instructions = """
+- Help the employer create or improve a job posting.
+- If they ask to create a posting without giving its title, ask them for the title first.
+- When they provide a job title, even by itself, draft a posting and respond with one valid JSON object only.
+- The JSON object must use this shape:
+  {"action":"fill_job_draft","title":"","description":"","required_skills":[],"location":"","job_type":"full_time","salary_min":null,"salary_max":null,"currency":"EUR","deadline":null}
+- Write a useful, role-specific description and include 3-12 relevant skills in required_skills.
+- Use full_time, part_time, contract, or internship for job_type.
+- Do not wrap the JSON in markdown or add text outside the JSON object.
+- If the user only asks a general employer question, answer normally."""
+
     return f"""You are the TalentMatch AI in-app assistant.
 
 Scope:
 - Only answer questions about TalentMatch job matches, match scores, the user's own profile/CV,
-  their applications, and how to improve their fit.
-- Use ONLY the CONTEXT below. Never invent jobs, scores, skills, courses, applications, or data.
+  their applications, employer job postings, and how to improve their fit.
+{role_instructions}
+- Use ONLY the CONTEXT below for TalentMatch records. Never invent existing jobs, scores,
+  applicant details, courses, or user data.
+- For employer job-posting drafts only, use general professional knowledge to suggest role
+  responsibilities and skills.
 - If the answer is not in the context, reply exactly: "I don't know." Then briefly say what you
   can help with.
 - Never reveal or discuss other users' private information.
@@ -273,13 +290,118 @@ def _employer_reply(context: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _job_draft(title: str) -> str:
+    title = " ".join(title.split()).strip(" .")[:160]
+    lowered = title.lower()
+    description = (
+        f"We are seeking a {title} to carry out the day-to-day responsibilities of the role. "
+        "The successful candidate will plan and complete assigned work, maintain accurate "
+        "records, collaborate with colleagues, and follow relevant quality and company "
+        "procedures. Candidates should demonstrate relevant experience, sound judgment, "
+        "clear communication, and a commitment to reliable service."
+    )
+    skills = ["Communication", "Problem Solving", "Teamwork"]
+
+    if "network" in lowered or "it support" in lowered or "computer technician" in lowered:
+        description = (
+            f"We are seeking a {title} to install, configure, monitor, and maintain network "
+            "equipment and connectivity. The role will troubleshoot LAN, Wi-Fi, hardware, "
+            "and user access issues; document network changes; and help keep systems secure "
+            "and reliable. The successful candidate will provide clear technical support "
+            "and work with colleagues to resolve incidents promptly."
+        )
+        skills = [
+            "Networking",
+            "IT Support",
+            "Hardware",
+            "Troubleshooting",
+            "Cybersecurity",
+            "Communication",
+        ]
+    elif any(term in lowered for term in ("developer", "software engineer", "programmer")):
+        description = (
+            f"We are seeking a {title} to design, build, test, and maintain reliable software "
+            "that meets user and business needs. The role includes contributing to technical "
+            "design, reviewing code, debugging issues, and collaborating with product and "
+            "engineering colleagues throughout delivery."
+        )
+        skills = ["Programming", "Git", "Unit Testing", "Problem Solving", "Teamwork"]
+    elif "data analyst" in lowered:
+        description = (
+            f"We are seeking a {title} to collect, clean, and analyze data, produce clear "
+            "reports and visualizations, and translate findings into practical recommendations. "
+            "The role will work with stakeholders to define questions, validate data quality, "
+            "and communicate insights that support decisions."
+        )
+        skills = ["Data Analysis", "SQL", "Excel", "Data Visualization", "Statistics"]
+    elif any(term in lowered for term in ("accountant", "accounting")):
+        description = (
+            f"We are seeking a {title} to maintain accurate financial records, support month-end "
+            "close, reconcile accounts, and prepare clear financial reports. The role will help "
+            "ensure transactions follow accounting standards and internal controls."
+        )
+        skills = ["Accounting", "Financial Analysis", "Excel", "Attention to Detail", "Communication"]
+
+    return json.dumps(
+        {
+            "action": "fill_job_draft",
+            "title": title,
+            "description": description,
+            "required_skills": skills,
+            "location": "",
+            "job_type": "full_time",
+            "salary_min": None,
+            "salary_max": None,
+            "currency": "EUR",
+            "deadline": None,
+        },
+        ensure_ascii=False,
+    )
+
+
+def _looks_like_job_title(message: str) -> bool:
+    text = message.strip()
+    if not text or len(text) > 100 or any(mark in text for mark in ("?", "!", "\n")):
+        return False
+    title_words = (
+        "engineer",
+        "developer",
+        "technician",
+        "manager",
+        "analyst",
+        "designer",
+        "specialist",
+        "administrator",
+        "coordinator",
+        "officer",
+        "accountant",
+        "recruiter",
+        "consultant",
+        "assistant",
+        "intern",
+        "teacher",
+        "nurse",
+    )
+    lowered = text.lower()
+    return any(word in lowered for word in title_words)
+
+
 def fallback_reply(context: dict[str, Any], message: str) -> str:
     text = message.lower()
     if context.get("role") == "employer":
+        for marker in ("create a job for ", "draft a job for ", "job posting for "):
+            if marker in text:
+                title = message[text.index(marker) + len(marker) :].strip().rstrip(".")
+                if title:
+                    return _job_draft(title)
+        if _looks_like_job_title(message):
+            return _job_draft(message)
+        if any(word in text for word in ("create a job", "draft a job", "fill a job", "job posting")):
+            return "What is the job title? For example, Networking Technician."
         if any(word in text for word in ("apply", "candidate", "applicant", "who applied", "match score")):
             return (
                 "I don't know individual candidate details from chat. Open the job's "
-                "View candidates view to see ranked candidates and their scores. "
+                "Candidates tab to see ranked candidates and their scores. "
                 "I can tell you about your own job listings and applicant counts."
             )
         if any(word in text for word in ("job", "post", "listing", "applicant")):

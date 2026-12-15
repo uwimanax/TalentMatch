@@ -21,6 +21,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import AdvicePanel from "../components/AdvicePanel";
 import Alert from "../components/Alert";
 import DashboardTabs from "../components/DashboardTabs";
@@ -90,7 +91,8 @@ function withProtocol(value) {
 
 export default function SeekerDashboard() {
   const { user, refreshUser } = useAuth();
-  const [tab, setTab] = useState("overview");
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(() => (searchParams.get("tab") === "jobs" ? "jobs" : "overview"));
   const [profile, setProfile] = useState(null);
   const [cv, setCv] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -108,6 +110,7 @@ export default function SeekerDashboard() {
   const [uploadKeyPoints, setUploadKeyPoints] = useState(null);
 
   const [jobs, setJobs] = useState([]);
+  const [selectedJob, setSelectedJob] = useState(null);
   const [jobsLoading, setJobsLoading] = useState(false);
   const [jobsError, setJobsError] = useState("");
   const [jobsLoaded, setJobsLoaded] = useState(false);
@@ -881,49 +884,41 @@ export default function SeekerDashboard() {
                 <SkeletonCard rows={5} />
               </div>
             ) : jobs.length ? (
-              <div className="mt-5 space-y-6">
-                <div className="rounded-xl border border-neutral-200 bg-neutral-100/70 p-4 text-sm text-neutral-950">
-                  <p className="font-semibold">Jobs you can apply for now</p>
-                  <p className="mt-1 text-neutral-900">
-                    {applyableJobs.length} of {jobs.length} recommended jobs meet the {MIN_APPLY_MATCH_SCORE}% match threshold. You can apply directly to those roles below.
-                  </p>
+              selectedJob ? (
+                <div className="mt-5">
+                  <JobCard
+                    job={selectedJob}
+                    detailView
+                    onBack={() => setSelectedJob(null)}
+                    applied={appliedJobIds.has(selectedJob.id)}
+                    applying={applying && applyJob?.id === selectedJob.id}
+                    onApply={(selected) => {
+                      setApplyJob(selected);
+                      setApplyNote("");
+                      setApplyError("");
+                    }}
+                    onCourses={openJobCourses}
+                  />
                 </div>
+              ) : (
+                <div className="mt-5 space-y-6">
+                  <div className="rounded-xl border border-neutral-200 bg-neutral-100/70 p-4 text-sm text-neutral-950">
+                    <p className="font-semibold">Jobs you can apply for now</p>
+                    <p className="mt-1 text-neutral-900">
+                      {applyableJobs.length} of {jobs.length} recommended jobs meet the {MIN_APPLY_MATCH_SCORE}% match threshold. You can apply directly to those roles below.
+                    </p>
+                  </div>
 
-                {applyableJobs.length ? (
-                  <section className="space-y-4">
-                    <h3 className="text-sm font-semibold uppercase tracking-wide text-neutral-800">Eligible to apply ({applyableJobs.length})</h3>
-                    {applyableJobs.map((job) => (
-                      <JobCard
-                        key={job.id}
-                        job={job}
-                        applied={appliedJobIds.has(job.id)}
-                        applying={applying && applyJob?.id === job.id}
-                        onApply={(selected) => {
-                          setApplyJob(selected);
-                          setApplyNote("");
-                          setApplyError("");
-                        }}
-                        onCourses={openJobCourses}
-                      />
-                    ))}
-                  </section>
-                ) : (
-                  <Alert variant="warning">
-                    No roles currently meet the {MIN_APPLY_MATCH_SCORE}% threshold. Use “Courses to qualify” on a target job to close skill gaps.
-                  </Alert>
-                )}
-
-                {jobs.length > applyableJobs.length ? (
-                  <section className="space-y-4">
-                    <h3 className="text-sm font-semibold uppercase tracking-wide text-neutral-600">Build skills to qualify ({jobs.length - applyableJobs.length})</h3>
-                    {jobs
-                      .filter((job) => (Number(job.score) || 0) < MIN_APPLY_MATCH_SCORE)
-                      .map((job) => (
+                  {applyableJobs.length ? (
+                    <section className="space-y-4">
+                      <h3 className="text-sm font-semibold uppercase tracking-wide text-neutral-800">Eligible to apply ({applyableJobs.length})</h3>
+                      {applyableJobs.map((job) => (
                         <JobCard
                           key={job.id}
                           job={job}
                           applied={appliedJobIds.has(job.id)}
                           applying={applying && applyJob?.id === job.id}
+                          onViewDetails={setSelectedJob}
                           onApply={(selected) => {
                             setApplyJob(selected);
                             setApplyNote("");
@@ -932,9 +927,37 @@ export default function SeekerDashboard() {
                           onCourses={openJobCourses}
                         />
                       ))}
-                  </section>
-                ) : null}
-              </div>
+                    </section>
+                  ) : (
+                    <Alert variant="warning">
+                      No roles currently meet the {MIN_APPLY_MATCH_SCORE}% threshold. Use “Courses to qualify” on a target job to close skill gaps.
+                    </Alert>
+                  )}
+
+                  {jobs.length > applyableJobs.length ? (
+                    <section className="space-y-4">
+                      <h3 className="text-sm font-semibold uppercase tracking-wide text-neutral-600">Build skills to qualify ({jobs.length - applyableJobs.length})</h3>
+                      {jobs
+                        .filter((job) => (Number(job.score) || 0) < MIN_APPLY_MATCH_SCORE)
+                        .map((job) => (
+                          <JobCard
+                            key={job.id}
+                            job={job}
+                            applied={appliedJobIds.has(job.id)}
+                            applying={applying && applyJob?.id === job.id}
+                            onViewDetails={setSelectedJob}
+                            onApply={(selected) => {
+                              setApplyJob(selected);
+                              setApplyNote("");
+                              setApplyError("");
+                            }}
+                            onCourses={openJobCourses}
+                          />
+                        ))}
+                    </section>
+                  ) : null}
+                </div>
+              )
             ) : (
               <div className="mt-5">
                 <EmptyState

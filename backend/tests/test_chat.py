@@ -1,6 +1,7 @@
 import json
 
 from app.config import settings
+from app.routers.chat import ai_service
 
 
 def _chat_text(response) -> str:
@@ -126,6 +127,46 @@ def test_chat_employer_sees_only_own_jobs(client, register_user, auth_headers):
     answer = _chat_text(response)
     assert "Employer Visible Role" in answer
     assert "Hidden Other Role" not in answer
+
+
+def test_chat_employer_job_title_fills_role_specific_draft(
+    client, register_user, auth_headers, monkeypatch
+):
+    monkeypatch.setattr(ai_service, "_client", None)
+    employer = register_user(role="employer", full_name="Draft Employer")
+
+    response = client.post(
+        "/api/chat",
+        json={"message": "Networking Technician"},
+        headers=auth_headers(employer),
+    )
+
+    assert response.status_code == 200
+    draft = json.loads(_chat_text(response))
+    assert draft["action"] == "fill_job_draft"
+    assert draft["title"] == "Networking Technician"
+    assert "network equipment" in draft["description"]
+    assert {"Networking", "IT Support", "Troubleshooting"}.issubset(
+        set(draft["required_skills"])
+    )
+
+
+def test_chat_employer_asks_for_title_before_drafting(
+    client, register_user, auth_headers, monkeypatch
+):
+    monkeypatch.setattr(ai_service, "_client", None)
+    employer = register_user(role="employer", full_name="Draft Employer")
+
+    response = client.post(
+        "/api/chat",
+        json={"message": "Help me create a job"},
+        headers=auth_headers(employer),
+    )
+
+    answer = _chat_text(response)
+    assert response.status_code == 200
+    assert "job title" in answer.lower()
+    assert "fill_job_draft" not in answer
 
 
 def test_chat_rate_limit(client, register_user, auth_headers, monkeypatch):

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from datetime import date
 from typing import List
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -119,7 +120,7 @@ def my_jobs(
 
 
 @router.patch("/jobs/{job_id}", response_model=JobOut)
-def update_job_status(
+def update_job(
     job_id: int,
     payload: JobStatusUpdate,
     user: User = Depends(employer_only),
@@ -127,7 +128,39 @@ def update_job_status(
 ) -> JobOut:
     profile = _profile(user)
     job = _own_job(db, profile.id, job_id)
-    job.status = payload.status
+    updates = payload.model_dump(exclude_unset=True)
+
+    if "title" in updates:
+        job.title = updates["title"].strip()
+    if "description" in updates:
+        job.description = updates["description"].strip()
+    if "required_skills" in updates:
+        job.required_skills = normalize_skills(updates["required_skills"])
+    if "location" in updates:
+        job.location = updates["location"].strip() if updates["location"] else None
+    if "job_type" in updates:
+        job.job_type = updates["job_type"]
+    if "salary_min" in updates:
+        job.salary_min = updates["salary_min"]
+    if "salary_max" in updates:
+        job.salary_max = updates["salary_max"]
+    if "currency" in updates:
+        job.currency = updates["currency"].strip().upper() or "USD"
+    if "deadline" in updates:
+        if updates["deadline"] is not None and updates["deadline"] < date.today():
+            raise HTTPException(status_code=400, detail="Deadline cannot be in the past")
+        job.deadline = updates["deadline"]
+    if "status" in updates:
+        job.status = updates["status"]
+
+    salary_min = job.salary_min
+    salary_max = job.salary_max
+    if salary_min is not None and salary_max is not None and salary_min > salary_max:
+        raise HTTPException(status_code=400, detail="salary_min cannot be greater than salary_max")
+
+    job.embedding = embedder.embed(
+        job_embedding_text(job.title, job.description, job.required_skills, job.location)
+    )
     db.commit()
     db.refresh(job)
     return _job_payload(job)

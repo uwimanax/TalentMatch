@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, Generic, TypeVar, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -169,7 +169,23 @@ class JobCreate(BaseModel):
 
 
 class JobStatusUpdate(BaseModel):
-    status: str = Field(pattern="^(open|closed)$")
+    status: str | None = Field(default=None, pattern="^(open|closed)$")
+    title: str | None = Field(default=None, min_length=3, max_length=160)
+    description: str | None = Field(default=None, min_length=30, max_length=20000)
+    required_skills: list[str] | None = None
+    location: str | None = Field(default=None, max_length=160)
+    job_type: str | None = Field(default=None, max_length=40)
+    salary_min: int | None = Field(default=None, ge=0)
+    salary_max: int | None = Field(default=None, ge=0)
+    currency: str | None = Field(default=None, max_length=10)
+    deadline: date | None = None
+
+    @field_validator("required_skills")
+    @classmethod
+    def clean_update_skills(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        return list(dict.fromkeys(skill.strip() for skill in value if skill and skill.strip()))
 
 
 class EmployerPublic(ORMModel):
@@ -302,6 +318,9 @@ class CourseAdviceOut(BaseModel):
 
 class MessageOut(BaseModel):
     message: str
+
+
+
 
 
 # ---------- Chat ----------

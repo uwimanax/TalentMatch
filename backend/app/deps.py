@@ -44,3 +44,6 @@ def require_role(*roles: UserRole):
         return user
 
     return role_guard
+
+
+

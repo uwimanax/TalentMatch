@@ -35,11 +35,6 @@ export default function Navbar() {
           <Link to="/jobs" className="btn-ghost">
             Jobs
           </Link>
-          {user?.role !== "employer" ? (
-            <Link to="/courses" className="btn-ghost">
-              Courses
-            </Link>
-          ) : null}
           {user ? (
             <>
               <div className="mx-2 hidden items-center gap-2 rounded-full border border-neutral-200 bg-neutral-50 py-1 pl-1 pr-3 lg:flex">
@@ -50,7 +45,9 @@ export default function Navbar() {
                   {user.full_name}
                 </span>
                 <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-900">
-                  {user.role === "employer" ? "Employer" : "Seeker"}
+                  {user.role === "employer"
+                    ? "Employer"
+                    : "Seeker"}
                 </span>
               </div>
               <button type="button" onClick={handleLogout} className="btn-secondary">
@@ -86,11 +83,6 @@ export default function Navbar() {
             <Link to="/jobs" className="btn-ghost justify-start">
               Jobs
             </Link>
-            {user?.role !== "employer" ? (
-              <Link to="/courses" className="btn-ghost justify-start">
-                Courses
-              </Link>
-            ) : null}
             {user ? (
               <>
                 <div className="flex items-center gap-2 px-3 py-2">

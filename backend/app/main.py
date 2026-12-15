@@ -145,33 +145,4 @@ def health():
 
 
 # --------------------------------------------------
-# COURSE INDEX INITIALIZATION
-# --------------------------------------------------
-
-@app.post("/admin/initialize-course-index", tags=["Admin"])
-def initialize_course_index():
-
-    db = SessionLocal()
-
-    try:
-        logger.info("Starting course index initialization...")
-
-        ensure_course_index(db)
-
-        logger.info("Course index initialized successfully.")
-
-        return {
-            "status": "success",
-            "message": "Course index initialized successfully.",
-        }
-
-    except Exception:
-        logger.exception("Course index initialization failed.")
-
-        return {
-            "status": "error",
-            "message": "Course index initialization failed. Check backend logs.",
-        }
-
-    finally:
-        db.close()
+()

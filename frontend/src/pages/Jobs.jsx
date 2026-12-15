@@ -18,6 +18,7 @@ export default function Jobs() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [jobType, setJobType] = useState("all");
+  const [selectedJob, setSelectedJob] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,78 +57,93 @@ export default function Jobs() {
           <h1 className="text-3xl font-bold tracking-tight text-neutral-900">
             Explore open roles
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-neutral-600">
-            Browse every open position and the skills employers ask for. Create a free job seeker
-            account to upload your CV, see your match score and apply.
-          </p>
-        </div>
-
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search roles, skills, companies or locations…"
-              className="input pl-10"
-              aria-label="Search jobs"
-            />
-          </div>
-          <select
-            value={jobType}
-            onChange={(event) => setJobType(event.target.value)}
-            className="input sm:w-48"
-            aria-label="Filter by job type"
-          >
-            {JOB_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type === "all" ? "All job types" : jobTypeLabel(type)}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {error ? <Alert className="mt-6" variant="error">{error}</Alert> : null}
-
-        {loading ? (
-          <PageLoader label="Loading open roles…" />
-        ) : filtered.length ? (
-          <>
-            <p className="mt-6 text-sm text-neutral-500">
-              {filtered.length} open role{filtered.length === 1 ? "" : "s"}
+          {!selectedJob ? (
+            <p className="mt-2 text-sm leading-relaxed text-neutral-600">
+              Browse every open position and the skills employers ask for. Create a free job seeker
+              account to upload your CV, see your match score and apply.
             </p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((job) => (
-                <PublicJobCard key={job.id} job={job} />
-              ))}
-            </div>
-          </>
-        ) : (
+          ) : null}
+        </div>
+
+        {selectedJob ? (
           <div className="mt-8">
-            <EmptyState
-              icon={BriefcaseBusiness}
-              title="No open roles match your filters"
-              description="Try a different skill, company or job type."
-              action={
-                <div className="flex flex-wrap justify-center gap-3">
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => {
-                      setQuery("");
-                      setJobType("all");
-                    }}
-                  >
-                    Clear filters
-                  </button>
-                  <Link to="/register?role=employer" className="btn-secondary">
-                    Hiring? Post a job
-                  </Link>
-                </div>
-              }
+            <PublicJobCard
+              key={selectedJob.id}
+              job={selectedJob}
+              detailView
+              onBack={() => setSelectedJob(null)}
             />
           </div>
+        ) : (
+          <>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search roles, skills, companies or locations…"
+                  className="input pl-10"
+                  aria-label="Search jobs"
+                />
+              </div>
+              <select
+                value={jobType}
+                onChange={(event) => setJobType(event.target.value)}
+                className="input sm:w-48"
+                aria-label="Filter by job type"
+              >
+                {JOB_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type === "all" ? "All job types" : jobTypeLabel(type)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {error ? <Alert className="mt-6" variant="error">{error}</Alert> : null}
+
+            {loading ? (
+              <PageLoader label="Loading open roles…" />
+            ) : filtered.length ? (
+              <>
+                <p className="mt-6 text-sm text-neutral-500">
+                  {filtered.length} open role{filtered.length === 1 ? "" : "s"}
+                </p>
+                <div className="mt-4 space-y-3">
+                  {filtered.map((job) => (
+                    <PublicJobCard key={job.id} job={job} onViewDetails={setSelectedJob} />
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="mt-8">
+                <EmptyState
+                  icon={BriefcaseBusiness}
+                  title="No open roles match your filters"
+                  description="Try a different skill, company or job type."
+                  action={
+                    <div className="flex flex-wrap justify-center gap-3">
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => {
+                          setQuery("");
+                          setJobType("all");
+                        }}
+                      >
+                        Clear filters
+                      </button>
+                      <Link to="/register?role=employer" className="btn-secondary">
+                        Hiring? Post a job
+                      </Link>
+                    </div>
+                  }
+                />
+              </div>
+            )}
+          </>
         )}
       </main>
       <Footer />
